@@ -1,0 +1,37 @@
+<svg viewBox="0 0 640 492" width="100%" style="max-width:640px" font-family="system-ui,Arial" font-size="12">
+<defs><pattern id="gs" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.2" fill="none" stroke="#7a5a10"/></pattern><pattern id="mi" width="14" height="8" patternUnits="userSpaceOnUse"><path d="M2 4h8" stroke="#6b5d00" stroke-width="1.4"/></pattern><pattern id="up" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v8" stroke="#999" stroke-width="1"/></pattern></defs>
+<line x1="64" x2="70" y1="30" y2="30" stroke="#333"/><text x="61" y="34" text-anchor="end">0</text>
+<line x1="64" x2="70" y1="78" y2="78" stroke="#333"/><text x="61" y="82" text-anchor="end">2</text>
+<line x1="64" x2="70" y1="126" y2="126" stroke="#333"/><text x="61" y="130" text-anchor="end">4</text>
+<line x1="64" x2="70" y1="174" y2="174" stroke="#333"/><text x="61" y="178" text-anchor="end">6</text>
+<line x1="64" x2="70" y1="222" y2="222" stroke="#333"/><text x="61" y="226" text-anchor="end">8</text>
+<line x1="64" x2="70" y1="270" y2="270" stroke="#333"/><text x="61" y="274" text-anchor="end">10</text>
+<line x1="64" x2="70" y1="318" y2="318" stroke="#333"/><text x="61" y="322" text-anchor="end">12</text>
+<line x1="64" x2="70" y1="366" y2="366" stroke="#333"/><text x="61" y="370" text-anchor="end">14</text>
+<line x1="64" x2="70" y1="414" y2="414" stroke="#333"/><text x="61" y="418" text-anchor="end">16</text>
+<line x1="64" x2="70" y1="462" y2="462" stroke="#333"/><text x="61" y="466" text-anchor="end">18</text>
+<text x="8" y="18">dubina od terena [m]</text>
+<rect x="70" y="30.0" width="120" height="16.8" fill="#8b6a3e" stroke="#222" stroke-width="1" />
+<rect x="70" y="46.8" width="120" height="151.2" fill="#c4e5f3" stroke="#222" stroke-width="1" />
+<rect x="70" y="128.4" width="120" height="69.6" fill="url(#up)" opacity=".8"/>
+<rect x="70" y="198.0" width="120" height="48.0" fill="#efd27c" stroke="#222" stroke-width="1" /><rect x="70" y="198.0" width="120" height="48.0" fill="url(#gs)" stroke="#222" stroke-width="1" />
+<rect x="70" y="128.4" width="120" height="69.6" fill="#efd27c" opacity=".55"/>
+<rect x="70" y="246.0" width="120" height="96.0" fill="#efd27c" stroke="#222" stroke-width="1" stroke-dasharray="5 4" opacity=".55"/><rect x="70" y="246.0" width="120" height="96.0" fill="url(#gs)" stroke="#222" stroke-width="1" stroke-dasharray="5 4" opacity=".5"/>
+<rect x="70" y="342.0" width="120" height="24.0" fill="#d9cf86" stroke="#222" stroke-width="1" stroke-dasharray="5 4" />
+<rect x="70" y="366.0" width="120" height="96.0" fill="#e8dc5a" stroke="#222" stroke-width="1" stroke-dasharray="5 4" /><rect x="70" y="366.0" width="120" height="96.0" fill="url(#mi)" stroke="#222" stroke-width="1" stroke-dasharray="5 4" />
+<line x1="30" x2="690" y1="246" y2="246" stroke="#c00" stroke-dasharray="6 4"/><text x="204" y="242" fill="#c00" font-weight="600">9 m – dno najdublje bušotine (B-19); ispod je procjena</text>
+<text x="204" y="42.0" ><tspan font-weight="600">1 / 2a</tspan> nasip lokalno, humus 0.3–0.7 m</text>
+<text x="204" y="92.4" ><tspan font-weight="600">2b</tspan> smeđa pjeskovita glina (povodanjski nanos)</text>
+<text x="204" y="108.0" fill="#444">srednje kruta do kruta, SPT N 4–12; dno 4.1–7.0 m</text>
+<text x="204" y="136.8" fill="#444">↕ granica glina/šljunak varira 4.1–7.0 m (u 6 bušotina dublje od 6 m)</text>
+<text x="204" y="212.4" ><tspan font-weight="600">2c</tspan> zaglinjeni šljunak i pijesak (korito Bosne)</text>
+<text x="204" y="228.0" fill="#444">izmjereno samo 0.1–2.0 m u šljunak; SPT N 9–36 na ~6 m</text>
+<text x="204" y="270.0" fill="#7a5a10"><tspan font-weight="600">2c ?</tspan> šljunak se nastavlja – debljina nepoznata</text>
+<text x="204" y="285.6" fill="#7a5a10">mekana glina se ovdje ne očekuje</text>
+<text x="204" y="325.2" fill="#7a5a10">dno aluvija: procjena ~10–15 m (nije izmjereno)</text>
+<text x="204" y="356.4" fill="#555"><tspan font-weight="600">kontakt ?</tspan> moguće raspadnut laporac = kruta glina</text>
+<text x="204" y="404.4" fill="#555"><tspan font-weight="600">M₂,₃ ?</tspan> Lašvanska serija (OGK list Vareš):</text>
+<text x="204" y="420.0" fill="#555">konglomerati, pješčari, podređeno laporci i krečnjaci</text>
+<text x="204" y="435.6" fill="#555">prekonsolidovano – mekana glina se ovdje ne očekuje</text>
+<text x="70" y="482" fill="#444">Puno = izmjereno (B-1…B-19); isprekidano = OGK i iskustvo (procjena).</text>
+</svg>
