@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#16324a">
+<title>Makljenovac obloga InSAR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Makljenovac">
+<meta name="description" content="Praćenje betonske obloge kosine Makljenovac (A1, Usora) iz satelitskih mjerenja Sentinel-1 i NISAR (InSAR), osvježavanje sa svakim snimkom.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#fff; --fg:#17212b; --mut:#5b6672; --line:#d5dae0; --bar:#16324a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui, "Segoe UI", sans-serif; overscroll-behavior:none; }
+  #top { position:fixed; inset:0 0 auto 0; z-index:1000; background:var(--bar); color:#fff; padding:calc(5px + env(safe-area-inset-top)) 8px 5px; }
+  .row { display:flex; gap:6px; align-items:center; }
+  .row + .row { margin-top:5px; }
+  #top b { font-size:14px; white-space:nowrap; }
+  .seg { display:flex; flex:1; background:rgba(255,255,255,.14); border-radius:9px; padding:2px; overflow-x:auto; }
+  .seg button { flex:1; min-height:34px; border:0; background:none; color:#fff; font:600 12.5px system-ui, sans-serif; border-radius:7px; padding:0 6px; white-space:nowrap; }
+  .seg button.on { background:#fff; color:#16324a; }
+  #map { position:fixed; inset:calc(88px + env(safe-area-inset-top)) 0 0 0; }
+  .ctl { background:#fff; color:#17212b; border-radius:10px; box-shadow:0 1px 6px rgba(0,0,0,.4); font-size:13px; }
+  #tools { display:flex; flex-direction:column; gap:6px; }
+  #tools button { min-height:36px; padding:0 12px; border:0; border-radius:10px; background:#fff; color:#16324a; font:600 13px system-ui, sans-serif; box-shadow:0 1px 6px rgba(0,0,0,.4); text-align:left; }
+  #tools button.on { background:#16324a; color:#fff; }
+  #leg { padding:8px 10px; width:240px; max-width:calc(100vw - 80px); line-height:1.35; }
+  #leg .hd { display:flex; justify-content:space-between; font-weight:700; cursor:pointer; }
+  #leg.min .bd { display:none; }
+  #leg .r { display:flex; align-items:center; gap:7px; margin:3px 0; }
+  #leg svg { flex:none; }
+  .mut { color:#5b6672; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; z-index:1200; background:var(--bg); border-radius:14px 14px 0 0; box-shadow:0 -2px 12px rgba(0,0,0,.35);
+           max-height:74vh; overflow:auto; transform:translateY(105%); transition:transform .2s; padding:10px 14px calc(14px + env(safe-area-inset-bottom)); }
+  #sheet.on { transform:none; }
+  #sheet .x { position:sticky; top:0; float:right; border:0; background:#e9edf1; border-radius:50%; width:34px; height:34px; font-size:18px; }
+  #sheet h3 { margin:2px 0 6px; font-size:16px; }
+  #sheet table { border-collapse:collapse; width:100%; font-size:13px; }
+  #sheet td, #sheet th { padding:4px 5px; border-bottom:1px solid var(--line); text-align:left; }
+  #sheet tr.k, #sheet td.k { cursor:pointer; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:13.5px; margin:6px 0; }
+  .kv span:nth-child(odd) { color:#5b6672; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:9px; font-size:12px; font-weight:600; color:#fff; }
+  .chart { position:relative; height:240px; margin-top:6px; }
+  .note { font-size:12.5px; color:#5b6672; margin-top:6px; }
+  .st { color:#fff; font:700 10px system-ui; text-shadow:0 0 3px #000,0 0 3px #000; white-space:nowrap; }
+  #warn { position:fixed; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); z-index:1100; background:#5b2a86; color:#fff; border-radius:10px; padding:8px 12px; font-size:13px; display:none; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="row"><b>Makljenovac</b>
+    <div class="seg" id="per"><button data-p="p25">od 06/2025</button><button data-p="p26" class="on">nakon radova (06/2026)</button></div></div>
+  <div class="row"><div class="seg" id="geo"><button data-m="sve" class="on">Sve</button><button data-m="asc">S-1 ▲</button><button data-m="desc">S-1 ■</button>
+    <button data-m="nasc">NISAR ●</button><button data-m="ndesc">NISAR ◆</button><button data-m="vek">Vektori</button></div></div>
+</div>
+<div id="map"></div>
+<div id="warn"></div>
+<div id="sheet"><button class="x" onclick="zatvori()">×</button><div id="sc"></div></div>
+<script>
+'use strict';
+let D = null, mode = 'sve', per = 'p26', samoAkt = false, chart = null; const lay = L.layerGroup();
+const map = L.map('map', { zoomControl: false }).setView([44.7105, 18.0395], 16);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri World Imagery' }).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, opacity: .6 }).addTo(map);
+lay.addTo(map);
+const GRP = { p25: [5, 20, 50], p26: [5, 10, 20] }, BOJE = ['#2e9d48', '#f2d21b', '#f08c1e', '#d62728'];
+const IME = { asc: 'Sentinel-1 ascending (rel. 73)', desc: 'Sentinel-1 descending (rel. 51)', nasc: 'NISAR ascending (trag 86)', ndesc: 'NISAR descending (trag 51)' };
+const SYM = { asc: '▲', desc: '■', nasc: '●', ndesc: '◆' };
+const gr = () => GRP[per];
+const boja = v => v == null ? '#9aa3ab' : BOJE[gr().filter(g => Math.abs(v) >= g).length];
+const f1 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1);
+const f0 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(0);
+const dat = s => s.split('-').reverse().join('. ') + '.';
+const odd = s => Date.parse(s) / 864e5;
+let SVE = [];   // sve tačke (S-1 + NISAR) s poljima za oba perioda
+function pripremi() {
+  const T0 = odd(D.meta.nakon_radova ? D.meta.nakon_radova.T0 : '2026-06-17');
+  D.ps.forEach(p => {
+    const t = D.datumi[p.geo].map(odd); p.t = t; p.izvor = 'S-1';
+    const ok = p.y.map((v, i) => v != null && p.ok[i]); const ti = t.filter((_, i) => ok[i]), yi = p.y.filter((_, i) => ok[i]);
+    let y0 = null;
+    for (let i = 1; i < ti.length; i++) if (ti[i - 1] <= T0 && ti[i] >= T0) { y0 = yi[i - 1] + (yi[i] - yi[i - 1]) * (T0 - ti[i - 1]) / (ti[i] - ti[i - 1]); break; }
+    p.y26 = y0 == null ? p.y.map(() => null) : p.y.map((v, i) => (v == null || t[i] < T0) ? null : +(v - y0).toFixed(1));
+    const last = p.y26.map((v, i) => [v, i]).filter(([v, i]) => v != null && p.ok[i]).pop();
+    p.uk26 = (p.pouzdana && last) ? last[0] : null; p.v26 = null;
+    const k = p.y26.map((v, i) => [t[i], v, p.ok[i]]).filter(q => q[1] != null && q[2]);
+    if (p.pouzdana && k.length >= 4) { const n = k.length, mx = k.reduce((a, q) => a + q[0], 0) / n, my = k.reduce((a, q) => a + q[1], 0) / n;
+      p.v26 = +(365.25 * k.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / k.reduce((a, q) => a + (q[0] - mx) ** 2, 0)).toFixed(1); }
+    p.akt26 = p.pouzdana && p.uk26 != null && Math.abs(p.uk26) >= Math.max(5, 3 * (p.sig || 1));
+  });
+  SVE = D.ps.slice();
+  if (D.nisar) D.nisar.tacke.forEach(q => { const g = q.geo.slice(1); q.izvor = 'NISAR'; q.t = D.nisar.datumi[g].map(odd); q.p = D.nisar.p[g]; q.ok = q.y.map(() => 1);
+    q.y26 = q.y; q.uk26 = q.uk; q.v26 = q.v; q.akt26 = q.aktivna; SVE.push(q); });
+  if (D.s1c) D.s1c.tacke.forEach(q => { q.izvor = 'S-1c'; q.t = D.s1c.datumi[q.geo].map(odd); q.ok = q.y.map(() => 1);
+    q.y26 = q.y; q.uk26 = q.uk; q.v26 = q.v; q.akt26 = q.aktivna; SVE.push(q); });
+}
+// nakon radova: S-1 kao ćelije (svi pikseli), PS samo u periodu od 06/2025
+const vid = p => per === 'p26' ? (p.izvor !== 'S-1' || !D.s1c) : (p.izvor === 'S-1' || (p.izvor === 'NISAR' && mode !== 'sve'));
+const uk = p => per === 'p26' ? p.uk26 : (p.izvor === 'S-1' ? p.uk : null);
+const akt = p => per === 'p26' ? p.akt26 : (p.izvor === 'S-1' ? p.aktivna : false);
+function simbol(p, s) {
+  // 10. 12. 2026 (korisnik: „nestale zelene tačke“): boja po iznosu samo za aktivne (značajne) tačke; pouzdana neaktivna = zelena (pomak u granicama šuma)
+  const pz = p.pouzdana && uk(p) != null, c = pz ? (akt(p) ? boja(uk(p)) : BOJE[0]) : '#c3c9cf', sw = akt(p) ? 2.2 : 1.1, st = pz ? '#111' : '#555', da = pz ? '' : 'stroke-dasharray="2.5 2"', fo = pz ? 1 : .55;
+  const h = s / 2 + 4, halo = (p.alarm && per === 'p25') ? `<circle cx="${h}" cy="${h}" r="${s/2+3}" fill="none" stroke="#8e2bd0" stroke-width="3"/>` : '';
+  const a = `fill="${c}" fill-opacity="${fo}" stroke="${st}" stroke-width="${sw}" ${da}`;
+  const sh = p.geo === 'asc' ? `<polygon points="${h},4 ${s+4},${s+4} 4,${s+4}" ${a}/>` : p.geo === 'desc' ? `<rect x="4" y="4" width="${s}" height="${s}" ${a}/>`
+           : p.geo === 'nasc' ? `<circle cx="${h}" cy="${h}" r="${s/2}" ${a}/>` : `<polygon points="${h},3 ${s+5},${h} ${h},${s+5} 3,${h}" ${a}/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s+8}" height="${s+8}">${halo}${sh}</svg>`;
+}
+function crtaj() {
+  lay.clearLayers(); if (!D) return;
+  const os = D.osa.map(p => [p[1], p[0]]); L.polyline(os, { color: '#fff', weight: 3, opacity: .9, dashArray: '8 6' }).addTo(lay);
+  let cum = 0, nxt = 0;
+  for (let i = 1; i < os.length; i++) {
+    const a = L.latLng(os[i-1]), b = L.latLng(os[i]), l = a.distanceTo(b);
+    while (nxt <= cum + l) { const t = (nxt - cum) / l, ll = [a.lat + t*(b.lat-a.lat), a.lng + t*(b.lng-a.lng)];
+      L.circleMarker(ll, { radius: 3, color: '#fff', weight: 1, fillColor: '#16324a', fillOpacity: 1 }).addTo(lay);
+      L.marker(ll, { icon: L.divIcon({ className: 'st', html: nxt + ' m', iconSize: [40, 12], iconAnchor: [-6, 6] }), interactive: false }).addTo(lay); nxt += 100; }
+    cum += l;
+  }
+  (D.meta.zone || []).forEach(z => { const pl = z.poligon.map(p => [p[1], p[0]]);
+    L.polygon(pl, { color: '#ff2bd6', weight: 3, dashArray: '6 4', fillColor: '#ff2bd6', fillOpacity: .18 }).addTo(lay)
+      .bindPopup(`<b>${z.naziv}</b><br>st. ${z.st[0]}–${z.st[1]} m<br><span style="font-size:12px">${z.izvor}</span>`);
+    L.marker(L.polygon(pl).getBounds().getCenter(), { interactive: false, icon: L.divIcon({ className: 'st', html: '<span style="background:#ff2bd6;padding:1px 5px;border-radius:5px;font-size:11px">' + z.naziv + '</span>', iconSize: [90, 16], iconAnchor: [-14, 8] }) }).addTo(lay); });
+  if (mode === 'vek') {
+    const V = D.vek && D.vek[per] ? D.vek[per].segmenti : []; const hm = Math.max(10, ...V.map(s => Math.abs(s.h[s.h.length - 1])));
+    V.forEach(s => {
+      const h = s.h[s.h.length - 1], u = s.U[s.U.length - 1], f = (s.phi + (h < 0 ? 180 : 0)) * Math.PI / 180, Lm = Math.max(15, 160 * Math.abs(h) / hm);
+      const a = L.latLng(s.lat, s.lon), dN = Lm * Math.cos(f) / 111320, dE = Lm * Math.sin(f) / (111320 * Math.cos(s.lat * Math.PI / 180)), b = L.latLng(s.lat + dN, s.lon + dE);
+      const col = s.pouzdan ? boja(h) : '#9aa3ab', hl = 7 / 111320, w = 0.45;
+      const tip = (ang) => L.latLng(b.lat - hl * 2.2 * Math.cos(f + ang), b.lng - hl * 2.2 * Math.sin(f + ang) / Math.cos(s.lat * Math.PI / 180));
+      L.polyline([a, b], { color: '#000', weight: 8, opacity: .55 }).addTo(lay);
+      L.polyline([a, b], { color: col, weight: 5 }).addTo(lay).on('click', () => vekPanel(s));
+      L.polygon([b, tip(w), tip(-w)], { color: '#000', weight: 1, fillColor: col, fillOpacity: 1 }).addTo(lay).on('click', () => vekPanel(s));
+      L.circleMarker(a, { radius: 7, color: '#000', weight: 1.5, fillColor: u < 0 ? '#1f6fb2' : '#d62728', fillOpacity: .9 }).addTo(lay).on('click', () => vekPanel(s));
+      L.marker(b, { interactive: false, icon: L.divIcon({ className: 'st', html: `${f0(h)} mm →<br>U ${f0(u)} mm`, iconSize: [80, 26], iconAnchor: [-8, 13] }) }).addTo(lay);
+    });
+    if (!V.length) otvori('<h3>Vektori</h3><p>Nema segmenta s pogledom s obje strane obloge u ovom periodu.</p>');
+    return;
+  }
+  if (mode === 'eu') {
+    D.seg.forEach(s => { const e = s.E[s.E.length-1], u = s.U[s.U.length-1];
+      L.marker([s.lat, s.lon], { icon: L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+        html: `<svg width="34" height="34"><polygon points="17,2 32,17 17,32 2,17" fill="${BOJE[GRP.p25.filter(g => Math.hypot(e,u) >= g).length]}" stroke="#111" stroke-width="2"/></svg>` }) }).addTo(lay).on('click', () => segPanel(s)); });
+    return;
+  }
+  SVE.filter(p => (mode === 'sve' || p.geo === mode) && (!samoAkt || akt(p)) && vid(p))
+     .sort((a, b) => akt(a) - akt(b)).forEach(p => {
+       const v = p.izvor !== 'S-1' ? (akt(p) ? 13 : 9) : (akt(p) ? 17 : 12);
+       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: simbol(p, v), iconSize: [v+8, v+8], iconAnchor: [v/2+4, v/2+4] }), zIndexOffset: akt(p) ? 500 : 0 })
+        .addTo(lay).on('click', () => psPanel(p)); });
+}
+function otvori(h) { document.getElementById('sc').innerHTML = h; document.getElementById('sheet').classList.add('on'); }
+function zatvori() { document.getElementById('sheet').classList.remove('on'); if (chart) { chart.destroy(); chart = null; } }
+const sjena = { id: 'sjena', beforeDatasetsDraw(c) { if (per !== 'p25') return; const x = c.scales.x, a = c.chartArea, x1 = Math.min(Math.max(x.getPixelForValue(Date.parse(D.meta.nula)), a.left), a.right);
+  c.ctx.save(); c.ctx.fillStyle = 'rgba(120,130,140,.13)'; c.ctx.fillRect(a.left, a.top, x1 - a.left, a.bottom - a.top); c.ctx.restore(); } };
+function grafik(el, ds, ylab) {
+  if (chart) chart.destroy();
+  chart = new Chart(el, { type: 'scatter', data: { datasets: ds }, plugins: [sjena], options: { animation: false, maintainAspectRatio: false,
+    plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: c => new Date(c.parsed.x).toLocaleDateString('bs') + ': ' + f1(c.parsed.y) + ' mm' } } },
+    scales: { x: { type: 'linear', ticks: { maxTicksLimit: 6, callback: v => { const d = new Date(v); return (d.getMonth()+1) + '/' + String(d.getFullYear()).slice(2); } } },
+              y: { title: { display: true, text: ylab } } } } });
+}
+function medSeg(p) {   // medijan pouzdanih tačaka iste geometrije na oblozi u istom segmentu od 100 m
+  const s0 = Math.floor(p.s / 100) * 100, q = SVE.filter(r => r.geo === p.geo && r.izvor === p.izvor && r.pol === 'obloga' && r.pouzdana && r.s >= s0 && r.s < s0 + 100 && (per === 'p26' ? r.uk26 != null : r.uk != null));
+  if (q.length < 2) return null; const yk = per === 'p26' ? 'y26' : 'y';
+  return { s0, n: q.length, d: p.t.map((t, i) => { const v = q.map(r => r[yk][i]).filter((v, j) => v != null && q[j].ok[i]).sort((a, b) => a - b);
+    return v.length ? { x: t * 864e5, y: v.length % 2 ? v[(v.length-1)/2] : (v[v.length/2-1] + v[v.length/2]) / 2 } : null; }).filter(Boolean) };
+}
+function psPanel(p) {
+  map.panTo([p.lat, p.lon]); const n = p.izvor === 'NISAR', c1 = p.izvor === 'S-1c', u = uk(p);
+  const st = akt(p) ? `<span class="tag" style="background:#c0392b">aktivna</span>` : (p.pouzdana && u != null) ? `<span class="tag" style="background:#2e9d48">mirna</span>` : `<span class="tag" style="background:#7b848c">nepouzdana</span>`;
+  const al = (p.alarm && per === 'p25') ? `<div class="tag" style="background:#8e2bd0;margin:4px 0">UBRZANJE: zadnja dva snimka ${f0(p.alarm.odstupanje[0])} / ${f0(p.alarm.odstupanje[1])} mm od trenda</div>` : '';
+  const od = per === 'p26' ? (n ? dat(D.nisar.datumi[p.geo.slice(1)][0]) : c1 ? dat(D.s1c.datumi[p.geo][0]) : dat(D.meta.nakon_radova.T0)) : dat(D.meta.nula);
+  const vz = (p.viseznacno || []).map(v => `<div class="note" style="border-left:4px solid #b0168f;background:#fbeef8;margin:4px 0"><b>Nagli skok ${dat(v.datum)}: ${f1(v.skok)} mm</b> – isti skok imaju susjedne tačke (a i geodezija na C&amp;C), pa je prihvaćen kao stvaran. Sljedeći snimak (${dat(v.povratak)}) serija se „vraća“, što kod pomaka od iskopa fizički nije moguće: vjerovatnije je da je pomak tada bio brži nego što S-1 može jednoznačno izmjeriti, pa <b>stvarni pomak od tog datuma može biti veći za ~${Math.abs(v.modul_mm).toFixed(1)} mm LOS</b> (višeznačnost odmotavanja). Prikazana vrijednost je donja granica.</div>`).join('');
+  const inc = T ? T.inc.filter(q => Math.abs(q.s - p.s) <= 40).sort((a, b) => Math.abs(a.s - p.s) - Math.abs(b.s - p.s)) : [];
+  otvori(`<h3>${SYM[p.geo]} ${IME[p.geo]}${c1 ? ', ćelija ' + D.s1c.celija_m + ' × ' + D.s1c.celija_m + ' m' : ''} – st. ${p.s} m${T ? ' (km ' + fkm(kmS(p.s)) + ')' : ''} ${st}</h3>${al}${vz}
+   ${inc.length ? '<div class="note">Inklinometri ±40 m: ' + inc.map(q => `<a href="#" onclick="incPanel(T.inc.find(x=>x.k==='${q.k}'));return false">${q.k}</a> (km ${fkm(q.km)}, ${q.mx.toFixed(0)} mm${q.aktivan ? '' : ', do ' + dat(q.do)})`).join(', ') + '</div>' : ''}
+   <div class="kv"><span>Pomak LOS od ${od}</span><b>${per === 'p25' && n ? 'NISAR postoji tek od 06/2026' : f1(u) + (n || c1 ? ' ± ' + p.sig : '') + ' mm'}</b>
+   <span>Brzina u periodu</span><span>${per === 'p26' ? f1(p.v26) + ((n || c1) && p.sv ? ' ± ' + p.sv : '') + ' mm/god' : f1(p.v90) + ' (90 d) / ' + f1(p.v180) + ' (180 d) mm/god'}</span>
+   <span>LOS vektor tačka→satelit</span><span>E ${p.p[0].toFixed(3)}, N ${p.p[1].toFixed(3)}, U ${p.p[2].toFixed(3)}</span>
+   <span>${c1 ? 'Ćelija (svi pikseli)' : n ? 'Ćelija ' + D.nisar.celija_m + ' × ' + D.nisar.celija_m + ' m' : 'Kvalitet serije / γ StaMPS'}</span><span>${c1 ? p.n + ' piksela, γ ćelije ' + p.gama + ', D_A ' + p.DA + ', greška DEM ' + p.h_greska_m + ' m (uklonjena), nesig. odmot. ' + p.raspon + ' mm' + (p.pouzdana ? '' : ' – nepouzdana (γ < ' + D.s1c.gama_min + ', < ' + D.s1c.min_px + ' piksela ili odmotavanje > 10 mm)') : n ? p.n + ' dobr' + (p.n === 1 ? 'i piksel' : 'a piksela') + ' (medijan), γ_t ' + p.kval + ', D_A ' + p.DA + (p.pouzdana ? '' : ' – premalo za zaključak') : p.kval + ' / ' + p.gama}${!n && !c1 && p.raspon != null ? ', nesig. odmot. ' + p.raspon + ' mm' : ''}</span>
+   <span>Položaj</span><span>${p.pol === 'obloga' ? 'na oblozi' : p.pol === 'istok' ? 'istočno od obloge (trasa)' : 'zapadno (kruna)'}, ${Math.abs(p.c).toFixed(0)} m od ose</span>
+   ${(D.meta.zone || []).filter(z => p.s >= z.st[0] - 20 && p.s <= z.st[1] + 20).map(z => `<span>Objekat</span><b style="color:#b0168f">${z.naziv} (st. ${z.st[0]}–${z.st[1]} m)</b>`).join('')}
+   <span>Zadnje mjerenje</span><span>${dat(p.zadnja)}</span></div>
+   <div class="chart"><canvas id="g"></canvas></div>
+   <div class="note">LOS &gt; 0 = prema satelitu. Projekcija pomaka inklinometra d = (d_E, d_N, d_U) na ovu tačku: d_LOS = ${p.p[0].toFixed(3)}·d_E ${p.p[1] < 0 ? '−' : '+'} ${Math.abs(p.p[1]).toFixed(3)}·d_N + ${p.p[2].toFixed(3)}·d_U.
+   ${per === 'p25' ? 'Siva podloga = prva godina (06/2024–06/2025), moguća greška jednog ciklusa (27,7 mm).' : 'Nula = početak perioda nakon radova na trasi (kraj tampona iz S-1 koherencije).'} ${n ? 'NISAR: L-pojas (λ 24,4 cm), gleda lijevo; ćelija ' + D.nisar.celija_m + ' × ' + D.nisar.celija_m + ' m = medijan dobrih piksela (jedan piksel 10 × 5 m ima šum ~' + D.nisar.sigma_piksel[p.geo.slice(1)] + ' mm oko trenda; σ ćelije ≈ šum/√n).' : c1 ? 'S-1 ćelija: koherentni zbir svih piksela ćelije (ne samo PS), referenca = stabilni PS 100–800 m oko ćelije, greška DEM-a procijenjena i uklonjena; provjereno prema PS u istoj ćeliji (razlika ~2 mm).' : 'Šuplji kružići = mjerenja koja prediktivno odmotavanje nije prihvatilo.'}</div>`);
+  const yk = per === 'p26' ? 'y26' : 'y', ok = [], no = [];
+  p[yk].forEach((v, i) => { if (v == null) return; (p.ok[i] ? ok : no).push({ x: p.t[i] * 864e5, y: v }); });
+  const ds = [{ label: 'LOS [mm]', data: ok, showLine: true, borderColor: '#1f6fb2', backgroundColor: '#1f6fb2', pointRadius: 2.2, borderWidth: 1.2 }];
+  if (no.length) ds.push({ label: 'nije prihvaćeno', data: no, borderColor: '#1f6fb2', backgroundColor: 'transparent', pointRadius: 3 });
+  const m = medSeg(p); if (m) ds.push({ label: `medijan segmenta ${m.s0}–${m.s0 + 100} m (n ${m.n})`, data: m.d, showLine: true, borderColor: '#f08c1e', backgroundColor: '#f08c1e', borderDash: [5, 4], pointRadius: 0, borderWidth: 1.6 });
+  grafik(document.getElementById('g'), ds, 'LOS pomak [mm]');
+}
+function vekPanel(s) {
+  map.panTo([s.lat, s.lon]); const n = s.h.length - 1, h = s.h[n];
+  const IMEG = { s1asc: 'S-1 asc', s1desc: 'S-1 desc', nasc: 'NISAR asc', ndesc: 'NISAR desc' };
+  otvori(`<h3>Vektor pomaka – segment ${s.s0}–${s.s1} m ${s.pouzdan ? '' : '<span class="tag" style="background:#7b848c">slabo uslovljeno</span>'}</h3>
+   <div class="kv"><span>Horizontalno (smjer ${s.phi.toFixed(0)}°)</span><b>${f1(h)} ± ${s.sh[n]} mm</b>
+   <span>od toga istok E / sjever N</span><span>${f1(s.E)} / ${f1(s.N)} mm</span>
+   <span>Vertikalno U</span><b>${f1(s.U[n])} ± ${s.sU[n]} mm</b>
+   <span>Ugao vektora ispod horizontale</span><span>${s.psi == null ? '–' : s.psi.toFixed(0) + '°'}</span>
+   <span>Osjetljivost na smjer ±20°</span><span>h ${s.h_pm20.map(v => v == null ? '–' : f0(v)).join(' / ')} mm</span>
+   <span>Period</span><span>${dat(D.vek[per].od)} – ${dat(s.dat[n])}</span>
+   <span>Korištene geometrije</span><span>${s.koristeno.map(g => IMEG[g] + ' (' + s.geometrije[g] + ')').join(', ')}; cond ${s.cond}</span></div>
+   <div class="chart"><canvas id="g"></canvas></div>
+   <div class="note"><b>Pretpostavka:</b> sjever–jug se satelitom ne mjeri, pa je smjer horizontalnog pomaka pretpostavljen okomito na oblogu prema trasi (azimut ${s.phi.toFixed(0)}°); iz LOS-a se rješavaju 2 nepoznate (h, U) po epohi (WLS, medijan pouzdanih tačaka segmenta po geometriji). Stvarni smjer provjeriti inklinometrom – raspon za ±20° je gore. h &gt; 0 = prema trasi, U &lt; 0 = slijeganje. Plavi krug = slijeganje, crveni = izdizanje.</div>`);
+  const t = s.dat.map(Date.parse);
+  grafik(document.getElementById('g'), [{ label: 'horizontalno h', data: s.h.map((v, i) => ({ x: t[i], y: v })), showLine: true, borderColor: '#d62728', backgroundColor: '#d62728', pointRadius: 2 },
+    { label: 'vertikalno U', data: s.U.map((v, i) => ({ x: t[i], y: v })), showLine: true, borderColor: '#1f6fb2', backgroundColor: '#1f6fb2', pointRadius: 2 }], 'pomak [mm]');
+}
+function segPanel(s) {
+  map.panTo([s.lat, s.lon]); const n = s.E.length - 1;
+  otvori(`<h3>◆ Segment ${s.s0}–${s.s1} m – S-1 asc ${s.n_asc} + desc ${s.n_desc} PS</h3>
+   <div class="kv"><span>Istok E od ${dat(D.meta.nula)}</span><b>${f1(s.E[n])} ± ${s.sE[n]} mm</b><span>Vertikalno U</span><b>${f1(s.U[n])} ± ${s.sU[n]} mm</b><span>Stanje na dan</span><span>${dat(s.dat[n])}</span></div>
+   <div class="chart"><canvas id="g"></canvas></div>
+   <div class="note">2D dekompozicija (E, U) medijana pouzdanih S-1 PS na oblozi, uz pretpostavku N = 0 (sjever–jug se ne mjeri). E &gt; 0 = prema istoku (trasa), U &lt; 0 = slijeganje.</div>`);
+  const t = s.dat.map(Date.parse);
+  grafik(document.getElementById('g'), [{ label: 'E (istok)', data: s.E.map((v, i) => ({ x: t[i], y: v })), showLine: true, borderColor: '#d62728', backgroundColor: '#d62728', pointRadius: 2 },
+    { label: 'U (vertikalno)', data: s.U.map((v, i) => ({ x: t[i], y: v })), showLine: true, borderColor: '#1f6fb2', backgroundColor: '#1f6fb2', pointRadius: 2 }], 'pomak [mm]');
+}
+function tabSeg() {   // LOS po segmentu i geometriji (medijan pouzdanih tačaka na oblozi), u izabranom periodu
+  const G = ['asc', 'desc', 'nasc', 'ndesc'], red = [];
+  for (let s0 = 0; s0 < 1000; s0 += 100) {
+    red.push(`<tr><td>${s0}–${s0 + 100}</td>` + G.map(g => { const q = SVE.filter(p => p.geo === g && vid(p) && p.pol === 'obloga' && p.pouzdana && p.s >= s0 && p.s < s0 + 100 && uk(p) != null).map(uk).sort((a, b) => a - b);
+      if (q.length < (g.startsWith('n') ? 2 : 1)) return '<td class="mut">–</td>'; const m = q.length % 2 ? q[(q.length-1)/2] : (q[q.length/2-1] + q[q.length/2]) / 2;
+      return `<td><b style="color:${boja(m) === '#f2d21b' ? '#9a7d00' : boja(m)}">${f0(m)}</b> <span class="mut">(${q.length})</span></td>`; }).join('') + '</tr>');
+  }
+  const zz = (D.meta.zone || []).map(z => `<div class="note" style="color:#b0168f"><b>${z.naziv}</b>: st. ${z.st[0]}–${z.st[1]} m – ${z.izvor}</div>`).join('');
+  return zz + `<table><tr><th>st. [m]</th><th>S-1 ▲</th><th>S-1 ■</th><th>NISAR ●</th><th>NISAR ◆</th></tr>${red.join('')}</table>`;
+}
+function lista() {
+  const r = SVE.filter(p => akt(p) && vid(p) && (mode === 'sve' || mode === 'eu' || mode === 'vek' || p.geo === mode)).sort((a, b) => a.s - b.s);
+  otvori(`<h3>LOS po segmentima ${per === 'p26' ? 'nakon radova (od 06/2026)' : 'od 06/2025'}</h3>${tabSeg()}
+    <div class="note">Medijan pouzdanih tačaka na oblozi [mm], u zagradi broj tačaka. NISAR ◆ i S-1 ▲ gledaju s leđa obloge (zapad), NISAR ● i S-1 ■ s lica (istok). Svaka geometrija ima svoj LOS vektor – brojevi se ne porede direktno.</div>
+    <h3 style="margin-top:12px">Aktivne tačke (${r.length})</h3><table><tr><th>st. [m]</th><th>geometrija</th><th>LOS</th><th>v [mm/god]</th></tr>` +
+    r.slice(0, 150).map(p => `<tr class="k" data-id="${p.id}"><td>${p.s}</td><td>${SYM[p.geo]} ${p.izvor === 'S-1c' ? 'S-1 ćel.' : p.izvor} ${p.geo.replace('n', '')}</td><td><b>${f1(uk(p))}</b></td><td>${f0(per === 'p26' ? p.v26 : p.v90)}${p.alarm && per === 'p25' ? ' ⚠' : ''}</td></tr>`).join('') + '</table>');
+  document.querySelectorAll('#sheet tr.k').forEach(tr => tr.onclick = () => { const p = SVE.find(q => q.id === tr.dataset.id); map.setView([p.lat, p.lon], 18); psPanel(p); });
+}
+function oPodacima() {
+  const m = D.meta, g = m.geometrije, pr = m.pragovi, N = D.nisar, sn = Object.entries(m.snijeg_napomene).flatMap(([k, o]) => Object.entries(o).map(([d, t]) => `${k} ${d}: ${t}`));
+  otvori(`<h3>O podacima</h3>
+   <p>Betonska obloga kosine u zasjeku autoceste A1 kod Makljenovca (Usora), lice prema istoku; sektor 1 = cijela obloga (977 m, stacionaža od sjevernog kraja). Prikazane su tačke u pojasu ±${pr.koridor_m} m od ose obloge.</p>
+   <div class="kv"><span>S-1 ascending ▲</span><span>rel. orbita ${g.asc.rel_orbita}, ${g.asc.n} snimaka, ${dat(g.asc.prva)} – ${dat(g.asc.zadnja)}</span><span>S-1 descending ■</span><span>rel. orbita ${g.desc.rel_orbita}, ${g.desc.n} snimaka, ${dat(g.desc.prva)} – ${dat(g.desc.zadnja)}</span>
+   ${N ? `<span>NISAR ascending ●</span><span>trag ${N.trag.asc}, ${N.datumi.asc.length} snimaka, ${dat(N.datumi.asc[0])} – ${dat(N.datumi.asc.at(-1))}</span><span>NISAR descending ◆</span><span>trag ${N.trag.desc}, ${N.datumi.desc.length} snimaka, ${dat(N.datumi.desc[0])} – ${dat(N.datumi.desc.at(-1))}</span>` : ''}
+   <span>Ažurirano</span><span>${m.azurirano}</span></div>
+   <p><b>Period nakon radova.</b> Nula ${dat(m.nakon_radova.T0)}: kraj radova na trasi uz oblogu određen iz S-1 koherencije kolovoza (stalni skok iznad referentnog naselja: asc 22. 4., desc 3. 6. 2026); asfalt (pad amplitude kolovoza) do septembra 2026. NISAR počinje 17./20. 6. 2026.</p>
+   <p><b>Sentinel-1</b> (C-pojas, gleda desno): pomak svake PS tačke prema stabilnoj okolini te tačke (100–800 m), faza odmotana u vremenu; pouzdana = nesigurnost odmotavanja ≤ ${pr.max_raspon_mm} mm i kvalitet serije ≥ ${pr.min_kval}. StaMPS referentna zona: naselje prema magistralnoj cesti (${m.referenca.lat.toFixed(4)} N, ${m.referenca.lon.toFixed(4)} E). Prva godina (06/2024–06/2025) je dvoznačna za jedan ciklus (27,7 mm).</p>
+   ${D.s1c ? '<p><b>Sentinel-1 ćelije (nakon radova)</b>: svi pikseli S-1 na oblozi (ne samo PS), u ćelijama ' + D.s1c.celija_m + ' × ' + D.s1c.celija_m + ' m; koherentni zbir piksela, referenca = stabilni PS 100–800 m oko ćelije, greška DEM-a (nova kosina nije u DEM-u) procijenjena i uklonjena po ćeliji. Odmotavanje u vremenu kao kod PS (naprijed, nazad i lanac koraka). Pouzdana ćelija: ≥ ' + D.s1c.min_px + ' piksela, γ ćelije ≥ ' + D.s1c.gama_min + ' i sva tri odmotavanja se slažu na ≤ 10 mm. Poređenje s PS u istoj ćeliji: razlika ~1,5 mm (rms). S-1 IW rezolucija je ~5 × 20 m na tlu, pa susjedne ćelije duž obloge nisu potpuno nezavisne. U periodu „od 06/2025“ prikazane su PS tačke.</p>' : ''}
+   <p><b>NISAR</b> (L-pojas, λ 24,4 cm, gleda lijevo, GSLC 10 × 5 m): ćelije ${N ? N.celija_m + ' × ' + N.celija_m : 20} m na oblozi = medijan piksela s γ_t ≥ 0,7 i D_A &lt; 0,4; pouzdana ćelija ima ≥ ${N ? N.min_px : 2} takva piksela, ćelija s jednim pikselom je prikazana kao nepouzdana (šum jednog piksela oko trenda ${N ? N.sigma_piksel.asc + ' / ' + N.sigma_piksel.desc : '–'} mm asc/desc), pomak prema stabilnim pikselima 100–800 m od segmenta. NISAR ascending gleda lice obloge (s istoka) i ima najviše tačaka; descending gleda s leđa. Greška DEM-a nije procijenjena; brzine iz ~6 mjeseci su orijentacione.</p>
+   <p><b>Aktivna tačka:</b> S-1 |pomak| ≥ max(${pr.aktivna_min_mm} mm, ${pr.aktivna_sigma}σ); NISAR pouzdana ćelija |pomak| ≥ max(10 mm, 3σ) i |brzina| &gt; 2σ. <b>Ubrzanje</b> (ljubičasti krug, ntfy): zadnja dva S-1 snimka odstupaju od trenda ${pr.ubrzanje_trend_dana} d za ≥ max(${pr.ubrzanje_sigma}σ, ${pr.ubrzanje_mm} mm). Snijeg (pad koherencije + model) se izostavlja.</p>
+   <p><b>Boje</b>: zeleno = pouzdana tačka bez značajnog pomaka (ispod praga aktivne tačke, tj. u granicama šuma); aktivne po |LOS|: ${per === 'p26' ? '&lt; 5 · 5–10 · 10–20 · &gt; 20 mm (nakon radova)' : '&lt; 5 · 5–20 · 20–50 · &gt; 50 mm (od 06/2025)'}. LOS &gt; 0 = prema satelitu. Sjever–jug se ne mjeri direktno; uz svaku tačku je dat LOS vektor za projekciju inklinometara.</p>
+   ${sn.length ? '<p><b>Snijeg:</b><br>' + sn.join('<br>') + '</p>' : ''}
+   <p class="note">Preliminarni rezultati satelitskog mjerenja; nisu službeno upozorenje ni osnov za odluke o objektu bez terenske provjere. CSV: <a href="data/makljenovac_tacke.csv">S-1 tačke</a>. Institut za geotehniku, GF Sarajevo.</p>`);
+}
+// ===== Terenska mjerenja Sektora 1 (Izvođač/Inženjer, data/teren.json): C&C segmenti, zid na šipovima, inklinometri, geodezija naglavne grede, sidra =====
+let T = null, terenOn = true; const tlay = L.layerGroup().addTo(map);
+const kmS = s => { if (!T || s == null) return null; const a = T.s_km; if (s <= a[0][0]) return a[0][1]; for (let i = 1; i < a.length; i++) if (s <= a[i][0]) { const t = (s - a[i-1][0]) / (a[i][0] - a[i-1][0]); return a[i-1][1] + t * (a[i][1] - a[i-1][1]); } return a.at(-1)[1]; };
+const fkm = k => k == null ? '–' : (k < 0 ? '-' : '') + Math.floor(Math.abs(k) / 1000) + '+' + String(Math.round(Math.abs(k) % 1000)).padStart(3, '0');
+const incBoja = q => !q.aktivan || q.v120 == null ? '#9aa3ab' : Math.abs(q.v120) < 1 ? '#2e9d48' : Math.abs(q.v120) < 5 ? '#f2d21b' : Math.abs(q.v120) < 10 ? '#f08c1e' : '#d62728';
+const KCH = ['početni iskop', 'nakon zasipa / grede do km 0+320', 'iskop do sidrene grede, prednaprezanje', 'iskop do dna, betoniranje'];
+function crtajTeren() {
+  tlay.clearLayers(); if (!T || !terenOn) return;
+  T.st.forEach(([n, p]) => L.marker(p, { interactive: false, icon: L.divIcon({ className: 'st', html: '<span style="color:#ffe14d">km ' + n + '</span>', iconSize: [70, 12], iconAnchor: [74, 6] }) }).addTo(tlay));
+  T.zid.forEach(p => L.circleMarker(p, { radius: 2, color: '#3b8bd4', weight: 0, fillColor: '#3b8bd4', fillOpacity: .9, interactive: false }).addTo(tlay));
+  T.cc.forEach(c => L.polygon(c.poly, { color: '#7a6a55', weight: 1.2, fillColor: '#cdbb9e', fillOpacity: .5 }).addTo(tlay).on('click', () => ccPanel(c)));
+  T.cap.forEach(q => L.circleMarker(q.pos, { radius: 4, color: '#fff', weight: 1, fillColor: '#0f8b8d', fillOpacity: 1 }).addTo(tlay).on('click', () => capPanel(q)));
+  T.mc.forEach(q => L.marker(q.pos, { icon: L.divIcon({ className: '', iconSize: [12, 12], iconAnchor: [6, 6], html: '<svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="#6a5acd" stroke="#fff"/></svg>' }) }).addTo(tlay).on('click', () => mcPanel(q)));
+  T.inc.forEach(q => { const c = incBoja(q);
+    L.marker(q.pos, { zIndexOffset: 800, icon: L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg width="20" height="20"><polygon points="10,1 19,10 10,19 1,10" fill="${c}" stroke="#4b0082" stroke-width="2.5"/></svg>` }) }).addTo(tlay).on('click', () => incPanel(q));
+    L.marker(q.pos, { interactive: false, icon: L.divIcon({ className: 'st', html: q.k, iconSize: [50, 12], iconAnchor: [-10, 14] }) }).addTo(tlay); });
+}
+function blizuPS(s, r = 30) { return D ? D.ps.filter(p => p.pouzdana && p.pol === 'obloga' && Math.abs(p.s - s) <= r).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s)) : []; }
+function incPanel(q) {
+  map.panTo(q.pos); const ps = blizuPS(q.s);
+  otvori(`<h3>◆ Inklinometar ${q.k} – km ${fkm(q.km)} (st. ${q.s} m) ${q.aktivan ? '' : '<span class="tag" style="background:#7b848c">ne mjeri se od ' + dat(q.do) + '</span>'}</h3>
+   <div class="kv"><span>Najveći pomak u cijevi</span><b>${q.mx.toFixed(1)} mm na dubini ${q.dub} m</b><span>Brzina (zadnjih 120 d)</span><span>${q.v120 == null ? '–' : f1(q.v120) + ' mm/mj'}</span>
+   <span>Mjerenja</span><span>${dat(q.od)} – ${dat(q.do)} (${q.ts.length})</span><span>Udaljenost od ose obloge</span><span>${q.od_osi} m</span>
+   <span>Najbliže InSAR tačke</span><span>${ps.length ? ps.slice(0, 3).map(p => SYM[p.geo] + ' st. ' + p.s).join(', ') : 'nema pouzdane S-1 PS ±30 m'}</span></div>
+   <div class="chart"><canvas id="g"></canvas></div>
+   <div class="note">${q.kom}. Inklinometar mjeri horizontalni pomak u bušotini prema njenom dnu (nula = prvo mjerenje); InSAR mjeri površinu u pravcu satelita (LOS) prema stabilnoj okolini, od ${dat(D.meta.nula)}. Krive se ne porede po iznosu nego po vremenu (kada ubrzava). Izvor: ${T.izvor}.</div>`);
+  const ds = [{ label: q.k + ' maks. pomak [mm]', data: q.ts.map(a => ({ x: Date.parse(a[0]), y: a[1] })), showLine: true, borderColor: '#4b0082', backgroundColor: '#4b0082', pointRadius: 2.5, borderWidth: 1.6 }];
+  ps.slice(0, 2).forEach((p, j) => ds.push({ label: `InSAR ${SYM[p.geo]} st. ${p.s} LOS`, data: p.y.map((v, i) => v != null && p.ok[i] ? { x: p.t[i] * 864e5, y: v } : null).filter(Boolean), showLine: true, borderColor: j ? '#f08c1e' : '#1f6fb2', backgroundColor: 'transparent', pointRadius: 0, borderWidth: 1.2 }));
+  grafik(document.getElementById('g'), ds, 'pomak [mm]');
+}
+function ccPanel(c) {
+  otvori(`<h3>C&amp;C desna cijev – segment ${c.k}</h3><div class="kv"><span>Projektna stacionaža</span><b>km ${fkm(c.km[0])} – ${fkm(c.km[1])}</b><span>Stacionaža aplikacije</span><span>st. ~${c.s} m</span>
+   ${(c.stanje || []).map((v, i) => `<span>${KCH[i]}</span><span>${v || '–'}</span>`).join('')}</div>
+   <div class="note">Pomaci zida na šipovima po fazama iskopa, Tabela 1 Priloga 1 dopisa Izvođača MED-2110-26-DP (stanje 2. 12. 2026). Segmenti 12 m: K1 ulazni (sjever, km 0+200) – K13 izlazni portal (jug, km 0+356).</div>`);
+}
+function capPanel(q) {
+  map.panTo(q.pos); const ser = (k, c) => ({ label: k, data: q[k].map(a => ({ x: Date.parse(a[0]), y: a[1] })), showLine: true, borderColor: c, backgroundColor: c, pointRadius: 2 });
+  otvori(`<h3>Geodetska tačka ${q.k} na naglavnoj gredi – km ${fkm(q.km)} (st. ${q.s} m)</h3><div class="kv"><span>Profil Izvođača</span><span>${q.profil}</span></div><div class="chart"><canvas id="g"></canvas></div>
+   <div class="note">Očitano s dijagrama Izvođača (MED-2019-26-DP, 26. 3.–19. 8. 2026), oznake komponenti kao u izvorniku.</div>`);
+  grafik(document.getElementById('g'), [ser('poprecno', '#d62728'), ser('slijeganje', '#1f6fb2'), ser('poduzno', '#2e9d48')].filter(d => d.data.length), 'pomak [mm]');
+}
+function mcPanel(q) {
+  otvori(`<h3>Sidro s mjernom ćelijom ${q.k} – km ${fkm(q.km)} (st. ${q.s} m)</h3><div class="kv"><span>Ćelija</span><span>${q.gts || '–'}</span><span>Promjena sile</span><span>${q.d == null ? '–' : f1(q.d) + ' kN'}</span></div><div class="chart"><canvas id="g"></canvas></div>`);
+  grafik(document.getElementById('g'), [{ label: 'sila [kN]', data: q.ts.map(a => ({ x: Date.parse(a[0]), y: a[1] })), showLine: true, borderColor: '#6a5acd', backgroundColor: '#6a5acd', pointRadius: 3 }], 'sila [kN]');
+}
+const Leg = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
+  const d = L.DomUtil.create('div', 'ctl'); d.id = 'leg'; L.DomEvent.disableClickPropagation(d); this.d = d; this.upd(); if (innerWidth < 600) d.classList.add('min'); return d; },
+  upd() { const it = (sh, c, t, x = '') => `<div class="r"><svg width="18" height="18">${{ t: `<polygon points="9,2 16,16 2,16" fill="${c}" stroke="#111" ${x}/>`, s: `<rect x="2" y="2" width="14" height="14" fill="${c}" stroke="#111" ${x}/>`, c: `<circle cx="9" cy="9" r="7" fill="${c}" stroke="#111" ${x}/>`, d: `<polygon points="9,1 17,9 9,17 1,9" fill="${c}" stroke="#111" ${x}/>` }[sh]}</svg>${t}</div>`;
+    const G = gr(); const min = this.d.classList.contains('min');
+    this.d.innerHTML = `<div class="hd">Legenda <span>▾</span></div><div class="bd">${it('t', '#fff', 'S-1 asc' + (per === 'p26' && D && D.s1c ? ' (ćelija ' + D.s1c.celija_m + ' m)' : ' (PS)'))}${it('s', '#fff', 'S-1 desc' + (per === 'p26' && D && D.s1c ? ' (ćelija ' + D.s1c.celija_m + ' m)' : ' (PS)'))}${it('c', '#fff', 'NISAR asc (ćelija ' + (D && D.nisar ? D.nisar.celija_m : 20) + ' m)')}${it('d', '#fff', 'NISAR desc (ćelija ' + (D && D.nisar ? D.nisar.celija_m : 20) + ' m)')}
+      ${it('s', BOJE[0], 'bez značajnog pomaka')}${it('s', BOJE[1], `aktivna ${G[0]}–${G[1]} mm`)}${it('s', BOJE[2], `aktivna ${G[1]}–${G[2]} mm`)}${it('s', BOJE[3], `aktivna &gt; ${G[2]} mm`)}
+      ${D && D.meta.zone && D.meta.zone.length ? '<div class="r"><svg width="18" height="18"><rect x="2" y="2" width="14" height="14" fill="#ff2bd6" fill-opacity=".25" stroke="#ff2bd6" stroke-width="2" stroke-dasharray="3 2"/></svg>cut &amp; cover</div>' : ''}
+      ${T && terenOn ? '<div class="r"><svg width="18" height="18"><polygon points="9,1 17,9 9,17 1,9" fill="#f2d21b" stroke="#4b0082" stroke-width="2.5"/></svg>inklinometar (boja = mm/mj, 120 d)</div><div class="r"><svg width="18" height="18"><rect x="2" y="4" width="14" height="10" fill="#cdbb9e" stroke="#7a6a55"/></svg>C&amp;C segmenti K1–K13</div><div class="r"><svg width="18" height="18"><circle cx="9" cy="9" r="4" fill="#0f8b8d" stroke="#fff"/></svg>geodezija grede · <svg width="12" height="12"><rect x="1" y="1" width="10" height="10" fill="#6a5acd"/></svg> sidra · <span style="color:#3b8bd4">●</span> šipovi</div>' : ''}
+      ${it('s', '#c3c9cf', 'nepouzdana', 'stroke-dasharray="2.5 2"')}<div class="r"><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="#8e2bd0" stroke-width="3"/></svg>ubrzanje (S-1)</div>
+      <div class="mut">Veći simbol = aktivna tačka. ${per === 'p26' ? 'LOS od 17. 6. 2026 (nakon radova).' : 'LOS od 1. 6. 2025.'}</div><div class="mut">${D ? 'Zadnji snimak S-1 asc ' + dat(D.meta.geometrije.asc.zadnja) + ', desc ' + dat(D.meta.geometrije.desc.zadnja) + (D.nisar ? '; NISAR ' + dat(D.nisar.datumi.asc.at(-1)) + ' / ' + dat(D.nisar.datumi.desc.at(-1)) : '') : ''}</div></div>`;
+    if (min) this.d.classList.add('min'); this.d.querySelector('.hd').onclick = () => this.d.classList.toggle('min'); } });
+const Tools = L.Control.extend({ options: { position: 'topright' }, onAdd() {
+  const d = L.DomUtil.create('div'); d.id = 'tools'; L.DomEvent.disableClickPropagation(d);
+  d.innerHTML = `<button id="bAkt">Samo aktivne</button><button id="bTer" class="on">Teren</button><button id="bLis">Segmenti / lista</button><button id="bInf">O podacima</button>`; return d; } });
+let leg = null;
+const grupa = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset[key]); zatvori(); if (leg) leg.upd(); crtaj(); });
+grupa('geo', 'm', v => mode = v); grupa('per', 'p', v => per = v);
+fetch('data/makljenovac.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
+  D = j; if (!D.meta.nakon_radova) D.meta.nakon_radova = { T0: '2026-06-17' }; pripremi();
+  leg = new Leg(); leg.addTo(map); new Tools().addTo(map);
+  document.getElementById('bAkt').onclick = e => { samoAkt = !samoAkt; e.target.classList.toggle('on', samoAkt); crtaj(); };
+  document.getElementById('bLis').onclick = lista; document.getElementById('bInf').onclick = oPodacima;
+  document.getElementById('bTer').onclick = e => { terenOn = !terenOn; e.target.classList.toggle('on', terenOn); crtajTeren(); leg.upd(); };
+  fetch('data/teren.json?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(t => { if (!t) return; T = t; crtajTeren(); leg.upd(); }).catch(() => {});
+  const al = j.ps.filter(p => p.alarm); if (al.length) { const w = document.getElementById('warn'); w.style.display = 'block'; w.textContent = '⚠ Ubrzanje u zadnja dva snimka: ' + al.map(p => p.geo + ' st. ' + p.s + ' m').join(', '); w.onclick = () => { w.style.display = 'none'; }; }
+  crtaj(); map.fitBounds(L.polyline(j.osa.map(p => [p[1], p[0]])).getBounds(), { padding: [30, 30] });
+}).catch(e => otvori('<h3>Podaci nisu učitani</h3><p>' + e + '</p>'));
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
