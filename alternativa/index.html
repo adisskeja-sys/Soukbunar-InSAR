@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alternativa – slijeganja stubova</title>
+<meta name="theme-color" content="#16324a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1c2733;--mut:#5d6b7a;--line:#d9dfe6;--pri:#16324a;--acc:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:19px;font-weight:650}
+header p{margin:3px 0 0;font-size:13px;opacity:.85}
+main{max-width:1500px;margin:0 auto;padding:12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.kpi b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--mut)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:18px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+#map{height:66vh;min-height:430px;border-radius:6px;background:#dde3e8;--off:10px}
+#leg{font-size:12.5px;color:var(--mut);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+#leg i{display:inline-block;width:14px;height:14px;border:1px solid #333;vertical-align:-2px;margin-right:4px}
+#leg .ln{width:26px;height:0;border:0;border-top-style:solid;vertical-align:4px}
+#leg .bu{border-radius:50%;border:2px solid #0b3fd1}
+#det h2{margin:0 0 2px;font-size:18px}
+#det .sub{color:var(--mut);font-size:13px;margin-bottom:8px}
+#det table,#lista table{border-collapse:collapse;width:100%;font-size:13.5px}
+#det td,#det th,#lista td,#lista th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+#det td:first-child,#det th:first-child,#lista td:first-child,#lista th:first-child{text-align:left}
+#lista th{cursor:pointer;position:sticky;top:0;background:var(--card);white-space:nowrap}
+#lista{max-height:520px;overflow:auto}
+#lista tr:hover td{background:#eef3f8;cursor:pointer}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;padding:6px 0}
+.note{font-size:13px;color:var(--mut)}
+.note li{margin:3px 0}
+.hint{color:var(--mut);font-size:14px}
+.lb{pointer-events:none}
+.lb div{position:absolute;transform:translate(-50%,calc(-100% - var(--off)));white-space:nowrap;text-align:center;font:700 13px/1.12 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.lb div em{font-style:normal;color:#9fd0ff}
+.lb div u{display:none;text-decoration:none;color:#ffe9a8;font-weight:600;font-size:10px}
+#map.evd .lb div u{display:inline}
+.lb.ms div{font-size:10px;font-weight:600}
+#map.evd .lb.ms div u{display:none}
+.lb.pl div{transform:translate(-50%,-50%);color:#fff;font-size:12px;font-weight:600}
+.lb.os div{transform:translate(-50%,-50%);font-weight:700;color:#ffe45c;font-size:13px}
+.lb.bs div{transform:translate(9px,-50%);color:#ffe45c;font-size:12px}
+.lb.bl div{transform:translate(calc(-100% - 12px),-50%);color:#9fd0ff;font-size:12px;font-weight:700}.lb.br div{transform:translate(12px,-50%);color:#9fd0ff;font-size:12px;font-weight:700}
+.lb.pd div{transform:translate(18px,-50%);background:#e6007e;color:#fff;text-shadow:none;border-radius:4px;padding:1px 5px;font-size:12px}
+.lb.df div{transform:translate(-50%,-50%);background:#fff;color:#111;text-shadow:none;border:1.5px solid;border-radius:4px;padding:1px 4px;font-weight:600}
+.pbm div{width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#e6007e;color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px #e6007e;font:700 13px/22px system-ui,sans-serif;text-align:center;cursor:pointer}
+.pbm.sel div{box-shadow:0 0 0 4px #00e5ff}
+#det h3{margin:12px 0 4px;font-size:14.5px}#det p,#det ul{margin:4px 0;font-size:13.5px}#det ul{padding-left:18px}
+.podl{background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.35);padding:3px;font-size:12.5px}
+.podl label{display:block;padding:2px 6px;cursor:pointer}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}#map{height:58vh}}
+</style>
+</head>
+<body>
+<header>
+<h1>Alternativa – slijeganja stubova hale</h1>
+<p id="podn">Geodetska mjerenja na terenu (greška ±2 mm) · Donja Zimča</p>
+</header>
+<main>
+<div class="kpi" id="kpi"></div>
+<div class="tabs" id="tabs"></div>
+<div class="wrap">
+<div class="card">
+<div id="map"></div>
+<div id="leg"></div>
+</div>
+<div class="card" id="det"><p class="hint">Dodirni stopu za vremensku seriju slijeganja, ili bušotinu za profil tla. Slijeganje s i debljina zamjene d se vide kad se karta malo uveća, a Evd pri većem uvećanju.</p></div>
+</div>
+<details class="card">
+<summary>Tabela svih stubova</summary>
+<div id="lista"></div>
+</details>
+<details class="card" open>
+<summary>Fotografije gradilišta</summary>
+<figure style="margin:6px 0 0"><a href="foto/stanje_2026-09-23.webp" target="_blank"><img src="foto/stanje_2026-09-23.webp" alt="Stanje gradilišta 23. 9. 2026." loading="lazy" style="width:100%;height:auto;border-radius:8px;display:block"></a>
+<figcaption class="hint" style="margin-top:6px">Stanje 23. 9. 2026. Snimljeno s neizvedene dilatacije 3, pogled prema dilataciji 2 (bliže) i dilataciji 1 (u pozadini). Prema informaciji s gradilišta, koja nije provjerena, nulto mjerenje se uzima neposredno nakon montaže stuba. Tada bi stubovi koji se vide na fotografiji imali nulto mjerenje najkasnije tog dana, ali možda ne svi. Prvo mjerenje u tabeli je od 22. 10. 2026. Stubovi dilatacije 2 u prednjem dijelu su bez greda, a grede su postavljene u dijelu u pozadini.</figcaption></figure>
+</details>
+<details class="card" open>
+<summary>Kako čitati prikaz</summary>
+<ul class="note">
+<li><b>Greška mjerenja je ±2 mm.</b> Razlika između dva mjerenja manja od toga nije pouzdan pomak, pa se prirast do 2 mm ne može tumačiti ni kao slijeganje ni kao izdizanje.</li>
+<li>Prikazana su geodetska mjerenja slijeganja stubova na terenu, na ortofoto snimku lokacije prije gradnje.</li>
+<li>Plavi trouglovi BET1, BET2 i BET3 su kontrolne tačke na podložnom betonu u neizvedenom dijelu, bez stuba. Nulto mjerenje je 30. 12. 2026. Na njima se vidi da li se sliježe sama podloga, bez tereta konstrukcije.</li>
+<li>Reper je na vrhu stuba. Nulto mjerenje svakog stuba je nakon njegove montaže, pa slijeganje nastalo prije toga nije obuhvaćeno.</li>
+<li>Na karti je s = ukupno slijeganje u centimetrima, a d = debljina zamjene u metrima, mjerena od snimljenog dna jame do kote dna stope. Gdje u crtežu nema snimljene jame, d nije upisano.</li>
+<li>Evd,sr je prosjek rezultata ispitivanja dinamičkom pločom upisanih u nacrtu uz tu stopu, s brojem mjerenja (kom). Dubina na kojoj je ispitivano nije poznata.</li><li>Prirast je razlika između dva mjerenja navedena na dugmetu.</li>
+<li>Diferencijalno slijeganje je razlika slijeganja dva susjedna stuba na istoj osi, podijeljena s njihovim razmakom. Računa se iz zadnjih mjerenja.</li>
+<li>Bušotine su rađene s terena prije gradnje, pa su dubine u njima od tadašnjeg terena. U prikazu bušotine su zato date i kote (m n.m.).</li>
+<li>Stubovi ose X7 i reda X7' između osa Y2 i Y9 nisu na stopama nego na ploči tankvane: 86,30 × 8,15 m, debljina 60 cm, dno na −5,30. Na ploči su 23 stuba, od kojih je 17 mjereno. Stope ose X8 uz tankvanu (T-8) imaju dno na istoj koti.</li><li>Sivi kvadrati su stope iz nacrta temelja na kojima nema mjerenja slijeganja; dodir pokazuje tip, dimenzije i kotu dna.</li><li>Kvadrati su stubovi na stopama: veliki su glavni stubovi, mali su fasadni stubići između glavnih osa. Mali kvadrati na ploči tankvane su stubovi po nacrtu, 60 × 60 i 50 × 60 cm, crtani uvećano da se vide; sivi su oni bez mjerenja. Veličina kvadrata nije veličina stope.</li>
+</ul>
+</details>
+</main>
+<script>
+const $=q=>document.querySelector(q);
+const fmt=(v,d=1)=>v==null?'–':v.toFixed(d).replace('.',',');
+const dat=s=>{const p=s.split('-');return +p[2]+'. '+ +p[1]+'.'};
+const datG=s=>dat(s)+' '+s.slice(0,4)+'.';
+const RAMP=[[255,255,204],[254,217,118],[253,141,60],[227,26,28],[128,0,38]];
+function boja(t){t=Math.max(0,Math.min(1,t))*(RAMP.length-1);const i=Math.min(RAMP.length-2,Math.floor(t)),f=t-i;return 'rgb('+RAMP[i].map((c,k)=>Math.round(c+(RAMP[i+1][k]-c)*f)).join(',')+')'}
+const ZK=[[3,'#dbe9f6','0–3 m'],[4,'#8fc1e3','3–4 m'],[5,'#3d8dc4','4–5 m'],[99,'#08306b','preko 5 m']];
+const zamBoja=v=>ZK.find(k=>v<k[0]||k[0]==99)[1];
+let J,map,sloj='uk',odabran=null,odBus=null,odPb=null,LG,LB,LBL,busOn=true;let odBet=null;
+const LL=(x,y)=>[J.geo.o[0]+J.geo.ex[0]*x+J.geo.ey[0]*y,J.geo.o[1]+J.geo.ex[1]*x+J.geo.ey[1]*y];
+const kv=(x,y,w)=>[LL(x-w/2,y-w/2),LL(x+w/2,y-w/2),LL(x+w/2,y+w/2),LL(x-w/2,y+w/2)];
+const txt=(p,h,c)=>L.marker(p,{interactive:false,icon:L.divIcon({className:'lb '+(c||''),html:'<div>'+h+'</div>',iconSize:[0,0]})});
+const zadnje=s=>{for(let i=s.s.length-1;i>=0;i--)if(s.s[i]!=null)return {v:s.s[i],i};return null};
+function serija(s){const n=s.s.length;if(s.s[n-1]==null)return null;for(let k=n-2;k>=0;k--)if(s.s[k]!=null)return {d:Math.round((s.s[n-1]-s.s[k])*10),k,ns:n-1-k};return null}
+const PRAG=3,jak=s=>{const q=serija(s);return q&&q.d>=PRAG},preskok=s=>{const q=serija(s);return q&&q.ns>1};
+function prirast(s){const n=s.s.length;return s.s[n-1]!=null&&s.s[n-3]!=null?(s.s[n-1]-s.s[n-3])*10:null}
+const KL=b=>b>=1/150?3:b>=1/300?2:b>=1/500?1:0, KB=['#e8edf2','#ffc21a','#ff5a36','#c04dff'], KN=['manje od 1/500','1/500 do 1/300','1/300 do 1/150','veće od 1/150'];
+function slojevi(){const e=J.epohe,n=e.length,uk=s=>{const z=zadnje(s);return z?z.v:null};return {
+ uk:{ime:'Slijeganje s i zamjena d',jed:'cm',max:12,val:uk,dec:1,col:v=>boja(v/12)},
+ pr:{ime:'Prirast '+dat(e[n-3])+'–'+dat(e[n-1]),jed:'mm',max:15,val:prirast,dec:0,col:v=>Math.abs(v)<=2?'#cfd6dd':boja(v/15)},
+ zam:{ime:'Debljina zamjene',jed:'m',val:s=>s.zam,dec:1,col:zamBoja},
+ dif:{ime:'Diferencijalno slijeganje',jed:'cm',max:12,val:uk,dec:1,col:v=>boja(v/12)},
+ pb:{ime:'Predložene bušotine',jed:'cm',max:12,val:uk,dec:1,col:v=>boja(v/12)}}}
+function oznaka(s,v,L0){
+ if(sloj=='uk')return 's='+fmt(v,1)+(s.zam!=null?'<br><em>d='+fmt(s.zam,1)+'</em>':'')+'<br><u>'+(s.evd!=null?'Evd,sr = '+fmt(s.evd,0)+' MPa ('+s.evdn+' kom)':'Evd: 0 kom')+'</u>';
+ if(sloj=='zam')return '<em>d='+fmt(v,1)+'</em>'+'<br><u>'+(s.evd!=null?'Evd,sr = '+fmt(s.evd,0)+' MPa ('+s.evdn+' kom)':'Evd: 0 kom')+'</u>';
+ if(sloj=='pb')return 's='+fmt(v,1);
+ if(sloj=='pr'&&Math.abs(v)<=2)return '<span style="opacity:.7">('+fmt(v,0)+')</span>';
+ return fmt(v,L0.dec)}
+function crtaj(){
+ LG.clearLayers();LBL.clearLayers();const L0=slojevi()[sloj];
+ if(sloj=='dif')J.parovi.forEach(p=>{const a=J.stubovi[p[0]],b=J.stubovi[p[1]],k=KL(p[3]/1000/p[2]);L.polyline([LL(a.x,a.y),LL(b.x,b.y)],{color:KB[k],weight:[2,4,6,8][k],opacity:k?1:.75,interactive:false}).addTo(LG);
+  if(k>=2){const m=txt(LL((a.x+b.x)/2,(a.y+b.y)/2),Math.round(p[3])+' mm · 1/'+Math.round(p[2]*1000/p[3]),'df');m.on('add',()=>{m.getElement().firstChild.style.borderColor=KB[k]});m.addTo(LBL)}});
+ if(J.ploca){const p=J.ploca;L.polygon([LL(p.x0,p.y0),LL(p.x1,p.y0),LL(p.x1,p.y1),LL(p.x0,p.y1)],{color:'#fff',weight:2,dashArray:'6 4',fillColor:'#5b6b7a',fillOpacity:.55,interactive:false}).addTo(LG);txt(LL((p.x0+p.x1)/2,p.y0-2.2),'ploča tankvane','pl').addTo(LG);(p.stubovi||[]).forEach(q=>L.polygon(kv(q[0],q[1],sloj=='dif'?1.4:2.2),{color:'#111',weight:1,fillColor:'#9aa0a6',fillOpacity:.95,interactive:false}).addTo(LG))}
+ (J.stope_bez||[]).forEach(q=>{const gl=Math.min(q.a,q.b)>=2.4&&!/T-(4|7|15|16|22)$/.test(q.tip);L.polygon(kv(q.x,q.y,(gl?5.4:3.2)*(sloj=='dif'?.55:1)),{color:'#111',weight:1,fillColor:'#9aa0a6',fillOpacity:.95}).addTo(LG).bindPopup('<b>'+q.n+'</b> – nema mjerenja slijeganja<br>Stopa '+q.tip+', '+fmt(q.a,2)+' × '+fmt(q.b,2)+' m<br>Kota dna stope '+(q.dkt==null?'–':fmt(q.dkt,2)+' ('+fmt(413.8+q.dkt,2)+' m n.m.)')+(q.evdn==null?'':'<br>'+(q.evd==null?'Evd: 0 kom':'Evd,sr = '+fmt(q.evd,0)+' MPa ('+q.evdn+' kom)')))});
+ (J.beton||[]).forEach((b,i)=>{const r=sloj=='dif'?2.2:3.6,sel=odBet==i;L.polygon([LL(b.x,b.y+r),LL(b.x-r*.95,b.y-r*.7),LL(b.x+r*.95,b.y-r*.7)],{color:sel?'#00e5ff':'#fff',weight:sel?4:2,fillColor:'#1565c0',fillOpacity:1}).addTo(LG).on('click',()=>bet(i));txt(LL(b.x,b.y),b.n,i==0?'bl':'br').addTo(LG)});
+ J.stubovi.forEach((s,i)=>{const v=L0.val(s),w=(s.v=='m'?3.2:5.4)*(sloj=='dif'?.55:1),sel=odabran==i,npl=s.tip&&s.tip.indexOf('ploča')==0,st={color:sel?'#00e5ff':'#111',weight:sel?4:1,fillColor:v==null?'#fff':L0.col(v),fillOpacity:v==null?.25:.95};
+  L.polygon(kv(s.x,s.y,npl?(sloj=='dif'?1.4:2.2):w),st).addTo(LG).on('click',()=>odaberi(i));
+  if(jak(s))L.polygon(kv(s.x,s.y,(npl?(sloj=='dif'?1.4:2.2):w)+2.4),{color:'#b400ff',weight:5,fill:false,interactive:false,dashArray:preskok(s)?'7 6':null}).addTo(LG);
+  if(v!=null&&sloj!='dif')txt(LL(s.x,s.y),oznaka(s,v,L0),s.v=='m'||npl?'ms':'').addTo(LBL)});
+ if(sloj=='pb')J.prijedlog.forEach((b,i)=>L.marker(LL(b.x,b.y),{zIndexOffset:1000,icon:L.divIcon({className:'pbm'+(odPb==i?' sel':''),html:'<div>'+b.n+'</div>',iconSize:[0,0]})}).addTo(LG).on('click',()=>pb(i)));
+ if(sloj=='pb')J.prijedlog.forEach(b=>{txt(LL(b.x,b.y),b.n==7?'do '+fmt(b.zkraj,1):fmt(b.dub,1)+' m','pd').addTo(LG)});
+ let h='';
+ if(sloj=='dif'){const c=[0,0,0,0];J.parovi.forEach(p=>c[KL(p[3]/1000/p[2])]++);h=KN.map((n,k)=>'<span><i class="ln" style="border-top-color:'+KB[k]+';border-top-width:'+(2+k)+'px"></i>'+n+' ('+c[k]+' parova)</span>').join('')}
+ else if(sloj=='zam')h='<span>Debljina zamjene:</span>'+ZK.map(k=>'<span><i style="background:'+k[1]+'"></i>'+k[2]+'</span>').join('')+'<span><i style="background:#fff"></i>nema podatka</span>';
+ else h='<span>'+(sloj=='pb'?'Slijeganje s':L0.ime)+' ('+L0.jed+'):</span>'+[0,.25,.5,.75,1].map(t=>'<span><i style="background:'+boja(t)+'"></i>'+fmt(t*L0.max,0)+(t==1?' i više':'')+'</span>').join('')+'<span><i style="background:#fff"></i>nema podatka</span>';
+ if(sloj=='pr')h+='<span><i style="background:#cfd6dd"></i><b>do ±2 mm: u granici greške mjerenja, ne računa se kao prirast</b></span>';
+ if(sloj=='pb')h+='<span><i style="background:#e6007e;border-radius:50%;border-color:#fff"></i>predložena nova bušotina (položaj orijentacioni)</span>';
+ {const n=J.epohe.length,c=J.stubovi.filter(jak).length;h+='<span><i style="background:transparent;border:3px solid #b400ff"></i><b>ljubičasti okvir: prirast '+PRAG+' mm i više u zadnjoj seriji ('+dat(J.epohe[n-1])+' prema '+dat(J.epohe[n-2])+') – '+c+' stubova</b>; isprekidan okvir: stub nije sniman u prethodnoj seriji, pa je prirast od njegovog prethodnog mjerenja</span>'}
+ h+='<span><i style="background:transparent;border:3px solid #00e5ff"></i>svijetloplavi okvir: stub koji je trenutno odabran</span>';
+ if((J.beton||[]).length)h+='<span><i style="background:#1565c0;clip-path:polygon(50% 0,100% 100%,0 100%);border:0"></i>kontrolna tačka na podložnom betonu (BET)</span>';
+ h+='<span><i style="background:#9aa0a6"></i>stopa ili stub bez mjerenja slijeganja</span>';
+ h+='<span><i style="background:#5b6b7a;border:1.5px dashed #fff;outline:1px solid #5b6b7a"></i>ploča tankvane (mali kvadrati na njoj su stubovi)</span>';
+ h+='<span><i class="bu" style="background:#ffd700"></i>postojeća bušotina došla do šljunka</span><span><i class="bu" style="background:#fff"></i>postojeća bušotina završena u glini</span>';
+ $('#leg').innerHTML=h;zum()}
+function crtajBus(){LB.clearLayers();if(!busOn)return;J.busotine.forEach((b,i)=>{L.circleMarker([b.lat,b.lon],{radius:odBus==i?10:7,color:odBus==i?'#00e5ff':'#0b3fd1',weight:3,fillColor:b.zg!=null?'#ffd700':'#fff',fillOpacity:1}).addTo(LB).on('click',()=>bus(i));
+  txt([b.lat,b.lon],b.id,'bs').addTo(LB)})}
+function zum(){const z=map.getZoom(),mpp=40075016.686*Math.cos(44.02*Math.PI/180)/Math.pow(2,z+8);$('#map').style.setProperty('--off',(2.7/mpp+1)+'px');$('#map').classList.toggle('evd',z>=19.5);if(z>=18.5){if(!map.hasLayer(LBL))LBL.addTo(map)}else map.removeLayer(LBL)}
+function graf(s,od){const i0=od?Math.max(0,J.epohe.indexOf(od)):0,EP=J.epohe.slice(i0),sv=s.s.slice(i0);
+ const W=340,Hh=250,m={l:34,r:10,t:10,b:28},e=EP.map(d=>Date.parse(d)),t0=e[0],t1=e[e.length-1],pts=sv.map((v,i)=>v==null?null:[e[i],v]).filter(Boolean);
+ const vm=Math.max(2,Math.ceil(Math.max(...pts.map(p=>p[1]))+.5)),X=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),Yv=v=>m.t+v/vm*(Hh-m.t-m.b);
+ let o='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto" role="img" aria-label="Vremenski tok slijeganja">';
+ const kor=vm<=4?1:vm<=8?2:3;for(let v=0;v<=vm;v+=kor)o+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+Yv(v)+'" y2="'+Yv(v)+'" stroke="#e3e7ec"/><text x="'+(m.l-5)+'" y="'+(Yv(v)+4)+'" text-anchor="end" font-size="11" fill="#5d6b7a">'+v+'</text>';
+ e.forEach((t,i)=>{o+='<line x1="'+X(t)+'" x2="'+X(t)+'" y1="'+m.t+'" y2="'+(Hh-m.b)+'" stroke="#eef1f4"/>';if(i==0||i==e.length-1||(i==1&&!od))o+='<text x="'+X(t)+'" y="'+(Hh-9)+'" text-anchor="'+(i==0?'start':i==1?'middle':'end')+'" font-size="11" fill="#5d6b7a">'+dat(EP[i])+'</text>'});
+ if(pts.length>1)o+='<polygon fill="#b3261e" fill-opacity=".13" points="'+pts.map(p=>X(p[0])+','+Yv(Math.max(0,p[1]-.2))).concat(pts.slice().reverse().map(p=>X(p[0])+','+Yv(Math.min(vm,p[1]+.2)))).join(' ')+'"/>';
+ o+='<text x="'+(W-m.r-3)+'" y="'+(m.t+11)+'" text-anchor="end" font-size="10.5" font-weight="700" fill="#111">I = greška mjerenja ±2 mm</text>';
+ o+='<polyline fill="none" stroke="#b3261e" stroke-width="2" points="'+pts.map(p=>X(p[0])+','+Yv(p[1])).join(' ')+'"/>';
+ pts.forEach(p=>o+='<circle cx="'+X(p[0])+'" cy="'+Yv(p[1])+'" r="2.5" fill="#b3261e"/>');
+ pts.forEach(p=>o+='<line x1="'+X(p[0])+'" x2="'+X(p[0])+'" y1="'+Yv(Math.max(0,p[1]-.2))+'" y2="'+Yv(Math.min(vm,p[1]+.2))+'" stroke="#111" stroke-width="1.4"/><line x1="'+(X(p[0])-4)+'" x2="'+(X(p[0])+4)+'" y1="'+Yv(Math.max(0,p[1]-.2))+'" y2="'+Yv(Math.max(0,p[1]-.2))+'" stroke="#111" stroke-width="1.4"/><line x1="'+(X(p[0])-4)+'" x2="'+(X(p[0])+4)+'" y1="'+Yv(Math.min(vm,p[1]+.2))+'" y2="'+Yv(Math.min(vm,p[1]+.2))+'" stroke="#111" stroke-width="1.4"/>');
+ o+='<text x="12" y="'+(m.t+(Hh-m.t-m.b)/2)+'" font-size="11" fill="#5d6b7a" text-anchor="middle" transform="rotate(-90 12 '+(m.t+(Hh-m.t-m.b)/2)+')">slijeganje (cm)</text></svg><p class="hint" style="margin:2px 0 8px"><b>Greška mjerenja je ±2 mm.</b> Promjena između dva mjerenja do 2 mm, u plusu ili minusu, zanemaruje se i ne računa se kao prirast slijeganja.</p>';return o}
+const VR={u:'unutrašnji stub',f:'glavni stub na fasadi',m:'fasadni stubić između osa'};
+function dolje(){if(window.innerWidth<=1000)$('#det').scrollIntoView({behavior:'smooth',block:'start'})}
+function odaberi(i,pom){odabran=i;odBet=null;odBus=null;odPb=null;crtaj();crtajBus();const s=J.stubovi[i],p=prirast(s),n=J.epohe.length;if(pom)map.setView(LL(s.x,s.y),Math.max(map.getZoom(),19));
+ let h='<h2>'+s.n+'</h2><div class="sub">'+VR[s.v]+' · dilatacija '+s.d+'</div>'+graf(s)+'<table><tr><th>Mjerenje</th><th>Slijeganje (cm)</th><th>Promjena (mm)</th></tr>';let pr0=null;
+ J.epohe.forEach((d,k)=>{const v=s.s[k];let c='–';if(v!=null){if(pr0!=null){const dd=Math.round((v-pr0)*10);c=Math.abs(dd)<=2?'<span style="color:#8a96a3">'+(dd>0?'+':'')+dd+' (u grešci)</span>':'<b>'+(dd>0?'+':'')+dd+'</b>'}pr0=v}h+='<tr><td>'+datG(d)+'</td><td>'+fmt(v)+'</td><td>'+c+'</td></tr>'});
+ {const q=serija(s);if(q)h+='</table><p class="hint" style="margin:8px 0;'+(jak(s)?'color:#8a00c4;font-weight:700':'')+'">Zadnja serija ('+dat(J.epohe[q.k])+'–'+dat(J.epohe[n-1])+'): '+(q.d>0?'+':'')+q.d+' mm'+(q.ns>1?' od prethodnog mjerenja stuba (nije sniman u prethodnoj seriji)'+(jak(s)?' – '+PRAG+' mm ili više, označen isprekidanim ljubičastim okvirom':Math.abs(q.d)<=2?' – u granici greške mjerenja':' – ispod praga od '+PRAG+' mm'):jak(s)?' – prirast '+PRAG+' mm ili više u jednoj seriji, stub je označen ljubičastim okvirom':Math.abs(q.d)<=2?' – u granici greške mjerenja':' – ispod praga od '+PRAG+' mm')+'</p><table>'}
+ h+='</table><table style="margin-top:10px"><tr><td>Prirast '+dat(J.epohe[n-3])+'–'+dat(J.epohe[n-1])+'</td><td>'+(p==null?'–':fmt(p,0)+' mm'+(Math.abs(p)<=2?' (u granici greške ±2 mm)':''))+'</td></tr>'
+  +'<tr><td>Temelj</td><td>'+(s.tip||'–')+'</td></tr><tr><td>Dimenzije stope</td><td>'+(s.a?fmt(s.a)+' × '+fmt(s.b)+' m':'–')+'</td></tr>'
+  +'<tr><td>Kota dna temelja</td><td>'+(s.dkt==null?'–':fmt(s.dkt,2)+' m')+'</td></tr><tr><td>Debljina zamjene d</td><td>'+(s.zam==null?'–':fmt(s.zam,2)+' m')+'</td></tr>'
+  +'<tr><td>Evd,sr (dinamička ploča)</td><td>'+(s.evd==null?'–':fmt(s.evd,0)+' MPa')+'</td></tr><tr><td>Broj mjerenja Evd</td><td>'+s.evdn+' kom</td></tr></table>';
+ const sus=J.parovi.filter(q=>q[0]==i||q[1]==i);
+ if(sus.length){h+='<table style="margin-top:10px"><tr><th>Susjed</th><th>Razmak</th><th>Razlika</th><th>Distorzija</th></tr>';sus.forEach(q=>{const o=J.stubovi[q[0]==i?q[1]:q[0]];h+='<tr><td>'+o.n+'</td><td>'+fmt(q[2])+' m</td><td>'+Math.round(q[3])+' mm</td><td>'+(q[3]>0?'1/'+Math.round(q[2]*1000/q[3]):'–')+'</td></tr>'});h+='</table>'}
+ $('#det').innerHTML=h;dolje()}
+function bet(i){odBet=i;odabran=null;odBus=null;odPb=null;crtaj();crtajBus();const b=J.beton[i],k=b.s.filter(v=>v!=null).length;
+ let h='<h2>'+b.n+'</h2><div class="sub">kontrolna tačka na podložnom betonu · neizvedeni dio (dilatacija 3) · nulto mjerenje '+datG(b.nulto)+'</div>';
+ h+=k>1?graf(b,b.nulto):'<p class="hint"><b>Za sada postoji samo nulto mjerenje.</b> Slijeganje podložnog betona će se prikazati od sljedeće serije. Greška mjerenja je ±2 mm, pa se promjena do 2 mm ne računa kao slijeganje.</p>';
+ h+='<table><tr><th>Mjerenje</th><th>Kota H (m n.m.)</th><th>Slijeganje (mm)</th></tr>';
+ J.epohe.forEach((d,j)=>{if(b.H[j]!=null)h+='<tr><td>'+datG(d)+'</td><td>'+fmt(b.H[j],3)+'</td><td>'+(d==b.nulto?'nulto':fmt(b.s[j]*10,0))+'</td></tr>'});
+ h+='</table><p class="hint" style="margin-top:8px">Tačka je na podložnom betonu, bez stuba i bez tereta konstrukcije. Ako se sliježe, sliježe se sama podloga (zamjena i tlo ispod), nezavisno od opterećenja stubova. Položaj tačke je očitan iz situacije geodete, s tačnošću oko 2 m.</p>';
+ $('#det').innerHTML=h;dolje()}
+function bus(i){odBus=i;odBet=null;odabran=null;odPb=null;crtaj();crtajBus();const b=J.busotine[i];
+ let h='<h2>Bušotina '+b.id+'</h2><div class="sub">rađena s terena prije gradnje · kota terena '+fmt(b.kota,2)+' m n.m. · dubina '+fmt(b.D,1)+' m</div><table><tr><th>Sloj</th><th>Dubina (m)</th><th>Kota (m n.m.)</th></tr>';
+ b.sl.forEach(s=>h+='<tr><td>'+s[3]+'</td><td>'+fmt(s[0])+'–'+fmt(s[1])+'</td><td>'+fmt(b.kota-s[0],2)+'–'+fmt(b.kota-s[1],2)+'</td></tr>');
+ h+='</table><table style="margin-top:10px"><tr><td>Vrh šljunka</td><td>'+(b.zg==null?'nije dosegnut':fmt(b.zg,2)+' m n.m.')+'</td></tr><tr><td>Bušeno u šljunku</td><td>'+(b.zg==null?'–':fmt(b.zg-(b.kota-b.D),1)+' m')+'</td></tr><tr><td>Kota dna bušotine</td><td>'+fmt(b.kota-b.D,2)+' m n.m.</td></tr></table>';
+ if(b.spt.length){h+='<table style="margin-top:10px"><tr><th>SPT na dubini</th><th>Kota</th><th>N</th></tr>';b.spt.forEach(p=>h+='<tr><td>'+fmt(p[0])+' m</td><td>'+fmt(b.kota-p[0],2)+'</td><td>'+p[1]+'</td></tr>');h+='</table>'}
+ $('#det').innerHTML=h;dolje()}
+function logika(){odPb=null;
+ let h='<h2>Predložene dodatne bušotine</h2><div class="sub">prijedlog od 30. 12. 2026. · '+J.prijedlog.length+' bušotina · pored zamjene, u netaknutom tlu · najmanje 9 m ispod kote dna stope</div>'
+ +'<h3>Šta provjeravamo</h3><p>Da li ispod kote dna zamjene ima mekog materijala koji se sliježe pod stopama. Postojeće bušotine to ne mogu reći: rađene su do 6 m s tadašnjeg terena, a u šljunak su ušle najviše 1 do 2 m. Ispod kote oko 404 m n.m. nema nijednog podatka.</p>'
+ +'<h3>Logika rasporeda</h3><ul><li>Bušotine su u parovima: jedna uz stopu koja se jako sliježe, druga uz blisku stopu koja se sliježe malo.</li><li>Parovi su 2 i 3 (dilatacija 2) te 4 i 5 (dilatacija 1). Bušotina 5 je uz dio objekta koji nije na stopama nego na ploči tankvane, u širokom iskopu zbijanom valjkom.</li><li>Bušotina 1 je uz najveće slijeganje, gdje stara bušotina nije našla šljunak.</li><li>Bušotina 6 je kontrola u dijelu dilatacije 1 prema početku hale: duboka zamjena, malo slijeganje.</li><li>Bušotina 7 je u dijelu objekta koji još nije izveden, da se temeljenje tog dijela isplanira na pravim podacima.</li></ul>'
+ +'<h3>Dubina</h3><p>Svaka bušotina ide najmanje 9 m ispod kote dna stope. To je 3B, gdje je B širina stope (do 3,0 m), odnosno dubina do koje stopa bitno opterećuje tlo. Buši se s nivoa do kojeg je danas nasuto, a to je vrh čašice na koti −2,50, odnosno 411,30 m n.m. (iz podužnog presjeka konstrukcije). Dubina bušenja je razlika te kote i kote do koje se buši, zaokružena naviše na pola metra. Bušotina 7 može biti s više kote terena: dubina je kota terena umanjena za kotu do koje se buši.</p><p><b>Na terenu obavezno provjeriti:</b> snimiti kotu ušća svake bušotine i potvrditi da dno bušotine ispunjava uslov najmanje 9 m ispod kote dna stope. Mjerodavna je kota do koje se buši, a ne dubina u metrima.</p><h3>Kako se čita rezultat</h3><ul><li><b>Mekan sloj uz 1, 2 i 4, a nema ga uz 3, 5 i 6:</b> sliježe se tlo ispod zamjene.</li><li><b>Tlo podjednako dobro u svim bušotinama:</b> tlo nije uzrok razlika, ostaje zamjenski nasip. To je zaključak isključivanjem, jer bušotina pored jame ne vidi sam nasip.</li><li><b>Mekan sloj svuda, i uz kontrolne:</b> tlo doprinosi svuda, ali ne objašnjava razlike između susjednih stopa.</li></ul>'
+ +'<h3>Šta se radi u svakoj bušotini</h3><ul><li>Jezgrovanje cijelom dužinom i SPT na svaki metar od kote dna jame naniže.</li><li>Kote ušća, vrha šljunka i svake promjene sloja, jer se sve poredi u kotama.</li><li>Nivo vode odmah i nakon 24 sata.</li><li>Neporemećen uzorak za edometar ako se ispod dna jame nađe mekana glina ili prašina.</li></ul>'
+ +'<h3>Ograničenje</h3><p>Položaji su orijentacioni, oko 5 m od ose stuba; tačno mjesto se određuje na terenu, izvan gornjeg ruba jame. Stanje same zamjene ovim ostaje neizmjereno.</p>'
+ +'<table style="margin-top:10px"><tr><th>Br.</th><th>Uz stopu</th><th>s (cm)</th><th>Do kote</th><th>Dubina</th></tr>'+J.prijedlog.map(b=>'<tr><td>'+b.n+'</td><td>'+b.uz+'</td><td>'+(b.s.length?b.s.map(v=>fmt(v)).join(' i '):'–')+'</td><td>'+fmt(b.zkraj,2)+'</td><td>'+(b.n==7?'kota terena − '+fmt(b.zkraj,2):fmt(b.dub,1)+' m')+'</td></tr>').join('')+'</table>';
+ $('#det').innerHTML=h}
+function pb(i){odPb=i;odBet=null;odabran=null;odBus=null;crtaj();crtajBus();const b=J.prijedlog[i];
+ $('#det').innerHTML='<h2>Predložena bušotina '+b.n+'</h2><div class="sub">u netaknutom tlu · najmanje 9 m ispod kote dna stope (3B)</div><table><tr><td>Mjesto</td><td>'+b.uz+'</td></tr><tr><td>Izmjereno slijeganje</td><td>'+(b.s.length?b.s.map(v=>fmt(v)+' cm').join(' i '):'nema stuba')+'</td></tr><tr><td>Kota dna stope</td><td>'+fmt(b.zst,2)+' m n.m.</td></tr><tr><td>Bušiti najmanje do kote</td><td>'+fmt(b.zkraj,2)+' m n.m.</td></tr><tr><td><b>Potrebna dubina bušenja</b></td><td><b>'+(b.n==7?'kota terena − '+fmt(b.zkraj,2):fmt(b.dub,1)+' m')+'</b></td></tr>'+(b.n==7?'<tr><td>Primjer: teren '+fmt(b.zter,1)+' m n.m.</td><td>'+fmt(b.zter-b.zkraj,1)+' m</td></tr>':'<tr><td>Kota ušća (vrh čašice, −2,50)</td><td>'+fmt(b.zvc,2)+' m n.m.</td></tr><tr><td>Od toga ispod dna stope</td><td>najmanje 9,0 m</td></tr>')+'</table><p><b>Provjeriti na terenu</b> prema uslovu: dno bušotine najmanje 9 m ispod kote dna stope.</p><p style="margin-top:10px">'+b.uloga+'</p><p><a href="#" id="nazad">Logika svih bušotina</a></p>';
+ $('#nazad').onclick=e=>{e.preventDefault();logika();crtaj()};dolje()}
+let srt={k:'uk',d:-1};
+function lista(){const R=J.stubovi.map((s,i)=>({i,n:s.n,d:s.d,v:s.v,uk:(zadnje(s)||{}).v,pr:prirast(s),zam:s.zam,evd:s.evd,evdn:s.evdn}));
+ R.sort((a,b)=>{const x=a[srt.k],y=b[srt.k];if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*srt.d});
+ const K=[['n','Stub'],['d','Dil.'],['uk','s (cm)'],['pr','Prirast (mm)'],['zam','d (m)'],['evd','Evd,sr (MPa)'],['evdn','Evd (kom)']];
+ let h='<table><tr>'+K.map(k=>'<th data-k="'+k[0]+'">'+k[1]+(srt.k==k[0]?(srt.d>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>';
+ R.forEach(r=>h+='<tr data-i="'+r.i+'"><td>'+r.n+'</td><td>'+r.d+'</td><td>'+fmt(r.uk)+'</td><td>'+(r.pr==null?'–':fmt(r.pr,0))+'</td><td>'+fmt(r.zam)+'</td><td>'+(r.evd==null?'–':fmt(r.evd,0))+'</td><td>'+r.evdn+'</td></tr>');
+ $('#lista').innerHTML=h+'</table>';
+ $('#lista').querySelectorAll('th').forEach(t=>t.onclick=()=>{const k=t.dataset.k;srt=srt.k==k?{k,d:-srt.d}:{k,d:k=='n'?1:-1};lista()});
+ $('#lista').querySelectorAll('tr[data-i]').forEach(t=>t.onclick=()=>{odaberi(+t.dataset.i,true);if(window.innerWidth>1000)$('#map').scrollIntoView({behavior:'smooth',block:'center'})})}
+function kpi(){const S=J.stubovi,u=S.map(s=>(zadnje(s)||{}).v).filter(v=>v!=null),mx=Math.max(...u),sm=S.find(s=>(zadnje(s)||{}).v==mx),
+ pr=S.map(prirast).filter(v=>v!=null).sort((a,b)=>a-b),med=pr.length%2?pr[(pr.length-1)/2]:(pr[pr.length/2-1]+pr[pr.length/2])/2,n=J.epohe.length,
+ d5=J.parovi.filter(p=>p[3]/1000/p[2]>=1/500).length,d15=J.parovi.filter(p=>p[3]/1000/p[2]>=1/150).length;
+ const T=[[S.length,'stubova s mjerenjem'],[fmt(mx)+' cm','najveće slijeganje ('+sm.n+')'],[u.filter(v=>v>5).length,'stubova preko 5 cm'],[fmt(med,0)+' mm','srednji prirast '+dat(J.epohe[n-3])+'–'+dat(J.epohe[n-1])+' (medijan)'],[d5,'parova susjeda s distorzijom preko 1/500'],[d15,'parova preko 1/150']];
+ $('#kpi').innerHTML=T.map(t=>'<div><b>'+t[0]+'</b><span>'+t[1]+'</span></div>').join('');
+ $('#podn').textContent='Geodetska mjerenja na terenu (greška ±2 mm) · Donja Zimča · zadnje mjerenje '+datG(J.epohe[n-1])}
+function tabs(){const L0=slojevi();$('#tabs').innerHTML=Object.keys(L0).map(k=>'<button data-k="'+k+'" class="'+(k==sloj?'on':'')+'">'+L0[k].ime+'</button>').join('');
+ $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{sloj=b.dataset.k;odPb=null;tabs();if(sloj=='pb')logika();crtaj()})}
+function karta(){
+ map=L.map('map',{maxZoom:21,zoomSnap:.5});
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21,attribution:'Esri | ortofoto: snimak dronom '+datG(J.orto.datum)}).addTo(map);
+ const orto=L.imageOverlay('data/orto.webp',J.orto.granice,{opacity:1}).addTo(map);
+ const os=L.layerGroup().addTo(map);
+ J.oseY.forEach((x,i)=>{L.polyline([LL(x,-5),LL(x,150)],{color:'#fff',weight:1,opacity:.45,interactive:false}).addTo(os);if(i!=12)txt(LL(x,-11),'Y'+(i+1),'os').addTo(os)});
+ for(const k in J.oseX){const y=J.oseX[k];L.polyline([LL(-5,y),LL(282,y)],{color:'#fff',weight:1,opacity:.45,interactive:false}).addTo(os);txt(LL(-11,y),k,'os').addTo(os)}
+ L.polyline([LL(J.dilatacija,-8),LL(J.dilatacija,153)],{color:'#ffe45c',weight:2,dashArray:'8 6',interactive:false}).addTo(os);
+ LG=L.layerGroup().addTo(map);LB=L.layerGroup().addTo(map);LBL=L.layerGroup();
+ const c=L.control({position:'topright'});c.onAdd=()=>{const d=L.DomUtil.create('div','podl');d.innerHTML='<label><input type="checkbox" id="cO" checked> Ortofoto '+datG(J.orto.datum)+' (prije gradnje)</label><label><input type="checkbox" id="cB" checked> Bušotine</label><label><input type="checkbox" id="cA" checked> Ose</label>';L.DomEvent.disableClickPropagation(d);
+  d.onchange=e=>{if(e.target.id=='cO'){e.target.checked?orto.addTo(map):map.removeLayer(orto)}if(e.target.id=='cB'){busOn=e.target.checked;crtajBus()}if(e.target.id=='cA'){e.target.checked?os.addTo(map):map.removeLayer(os)}};return d};c.addTo(map);
+ map.fitBounds([LL(-14,-14),LL(291,-14),LL(291,159),LL(-14,159)]);map.on('zoomend',zum)}
+fetch('data/slijeganja.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{J=j;kpi();tabs();karta();crtaj();crtajBus();lista()}).catch(e=>{$('#det').innerHTML='<p class="hint">Podaci se nisu učitali: '+e+'</p>'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
